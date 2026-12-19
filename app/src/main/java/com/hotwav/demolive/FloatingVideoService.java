@@ -6,6 +6,9 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.graphics.PixelFormat;
 import android.net.Uri;
 import android.os.Build;
@@ -31,6 +34,14 @@ public class FloatingVideoService extends Service {
 
     private final Runnable showVideo = () -> show();
 
+    private final BroadcastReceiver activityReceiver =
+        new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                resetIdleTimer();
+            }
+        };
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -40,7 +51,20 @@ public class FloatingVideoService extends Service {
         windowManager = (WindowManager)
             getSystemService(WINDOW_SERVICE);
 
-        show();
+        IntentFilter filter =
+            new IntentFilter("com.hotwav.demo.USER_ACTIVITY");
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(
+                activityReceiver,
+                filter,
+                Context.RECEIVER_NOT_EXPORTED
+            );
+        } else {
+            registerReceiver(activityReceiver, filter);
+        }
+
+        resetIdleTimer();
     }
 
     private void createNotification() {
@@ -66,6 +90,12 @@ public class FloatingVideoService extends Service {
                 .build();
 
         startForeground(1, notification);
+    }
+
+    private void resetIdleTimer() {
+        handler.removeCallbacks(showVideo);
+        hide();
+        handler.postDelayed(showVideo, IDLE_TIME);
     }
 
     private void show() {
@@ -97,9 +127,7 @@ public class FloatingVideoService extends Service {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 hide();
                 goHome();
-
-                handler.removeCallbacks(showVideo);
-                handler.postDelayed(showVideo, IDLE_TIME);
+                resetIdleTimer();
             }
             return true;
         });
@@ -156,7 +184,7 @@ public class FloatingVideoService extends Service {
                     id
                 );
             }
-        }
+        } catch (Exception ignored) {}
 
         return null;
     }
@@ -164,6 +192,11 @@ public class FloatingVideoService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(showVideo);
+
+        try {
+            unregisterReceiver(activityReceiver);
+        } catch (Exception ignored) {}
+
         hide();
         super.onDestroy();
     }
