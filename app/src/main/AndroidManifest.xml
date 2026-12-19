@@ -1,18 +1,24 @@
 
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.hotwav.demo">
 
-    <uses-permission
-        android:name="android.permission.READ_MEDIA_VIDEO" />
-
-    <uses-permission
-        android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:label="HOTWAV DEMO"
         android:allowBackup="false">
 
+        <!-- خدمة الفيديو العائم -->
+        <service
+            android:name=".FloatingVideoService"
+            android:exported="false" />
+
+        <!-- الواجهة الرئيسية -->
         <activity
             android:name=".MainActivity"
             android:screenOrientation="portrait"
