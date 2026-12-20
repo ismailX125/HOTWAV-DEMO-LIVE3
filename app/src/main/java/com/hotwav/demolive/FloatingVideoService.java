@@ -1,4 +1,3 @@
-
 package com.hotwav.demo;
 
 import android.app.Service;
@@ -27,20 +26,27 @@ public class FloatingVideoService extends Service {
 
     private WindowManager windowManager;
     private VideoView videoView;
-    private Handler handler = new Handler();
+    private final Handler handler = new Handler();
 
     private static final long IDLE_TIME = 30000;
     private static final String CHANNEL_ID = "hotwav_demo";
+    private static final String ACTION_USER_ACTIVITY =
+            "com.hotwav.demo.USER_ACTIVITY";
 
-    private final Runnable showVideo = () -> show();
+    private final Runnable showVideo = new Runnable() {
+        @Override
+        public void run() {
+            show();
+        }
+    };
 
     private final BroadcastReceiver activityReceiver =
-        new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                resetIdleTimer();
-            }
-        };
+            new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    resetIdleTimer();
+                }
+            };
 
     @Override
     public void onCreate() {
@@ -49,16 +55,15 @@ public class FloatingVideoService extends Service {
         createNotification();
 
         windowManager = (WindowManager)
-            getSystemService(WINDOW_SERVICE);
+                getSystemService(WINDOW_SERVICE);
 
-        IntentFilter filter =
-            new IntentFilter("com.hotwav.demo.USER_ACTIVITY");
+        IntentFilter filter = new IntentFilter(ACTION_USER_ACTIVITY);
 
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(
-                activityReceiver,
-                filter,
-                Context.RECEIVER_NOT_EXPORTED
+                    activityReceiver,
+                    filter,
+                    Context.RECEIVER_NOT_EXPORTED
             );
         } else {
             registerReceiver(activityReceiver, filter);
@@ -69,32 +74,43 @@ public class FloatingVideoService extends Service {
 
     private void createNotification() {
         NotificationManager manager =
-            getSystemService(NotificationManager.class);
+                getSystemService(NotificationManager.class);
 
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel =
-                new NotificationChannel(
-                    CHANNEL_ID,
-                    "HOTWAV DEMO",
-                    NotificationManager.IMPORTANCE_LOW
-                );
+                    new NotificationChannel(
+                            CHANNEL_ID,
+                            "HOTWAV DEMO",
+                            NotificationManager.IMPORTANCE_LOW
+                    );
 
             manager.createNotificationChannel(channel);
         }
 
-        Notification notification =
-            new Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle("HOTWAV DEMO")
-                .setContentText("خدمة عرض الفيديو تعمل")
-                .setSmallIcon(android.R.drawable.ic_media_play)
-                .build();
+        Notification notification;
+
+        if (Build.VERSION.SDK_INT >= 26) {
+            notification = new Notification.Builder(this, CHANNEL_ID)
+                    .setContentTitle("HOTWAV DEMO")
+                    .setContentText("خدمة عرض الفيديو تعمل")
+                    .setSmallIcon(android.R.drawable.ic_media_play)
+                    .build();
+        } else {
+            notification = new Notification.Builder(this)
+                    .setContentTitle("HOTWAV DEMO")
+                    .setContentText("خدمة عرض الفيديو تعمل")
+                    .setSmallIcon(android.R.drawable.ic_media_play)
+                    .build();
+        }
 
         startForeground(1, notification);
     }
 
     private void resetIdleTimer() {
         handler.removeCallbacks(showVideo);
+
         hide();
+
         handler.postDelayed(showVideo, IDLE_TIME);
     }
 
@@ -102,28 +118,28 @@ public class FloatingVideoService extends Service {
         if (videoView != null) return;
 
         if (Build.VERSION.SDK_INT >= 23 &&
-            !Settings.canDrawOverlays(this)) {
+                !Settings.canDrawOverlays(this)) {
             return;
         }
 
         videoView = new VideoView(this);
 
         int type = Build.VERSION.SDK_INT >= 26
-            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            : WindowManager.LayoutParams.TYPE_PHONE;
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
 
         WindowManager.LayoutParams params =
-            new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                type,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                PixelFormat.TRANSLUCENT
-            );
+                new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        type,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        PixelFormat.TRANSLUCENT
+                );
 
         params.gravity = Gravity.TOP | Gravity.START;
 
-        videoView.setOnTouchListener((v, event) -> {
+        videoView.setOnTouchListener((view, event) -> {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 hide();
                 goHome();
@@ -139,8 +155,8 @@ public class FloatingVideoService extends Service {
         if (uri != null) {
             videoView.setVideoURI(uri);
 
-            videoView.setOnPreparedListener(mp -> {
-                mp.setLooping(true);
+            videoView.setOnPreparedListener(mediaPlayer -> {
+                mediaPlayer.setLooping(true);
                 videoView.start();
             });
         }
@@ -150,7 +166,8 @@ public class FloatingVideoService extends Service {
         if (videoView != null) {
             try {
                 windowManager.removeView(videoView);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
 
             videoView = null;
         }
@@ -164,27 +181,26 @@ public class FloatingVideoService extends Service {
     }
 
     private Uri findVideo() {
-        String selection =
-            MediaStore.Video.Media.DISPLAY_NAME + "=?";
-
+        String selection = MediaStore.Video.Media.DISPLAY_NAME + "=?";
         String[] args = {"demo.mp4"};
 
         try (Cursor cursor = getContentResolver().query(
-            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-            new String[]{MediaStore.Video.Media._ID},
-            selection,
-            args,
-            null
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Video.Media._ID},
+                selection,
+                args,
+                null
         )) {
             if (cursor != null && cursor.moveToFirst()) {
                 long id = cursor.getLong(0);
 
                 return ContentUris.withAppendedId(
-                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                    id
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                        id
                 );
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         return null;
     }
@@ -195,7 +211,8 @@ public class FloatingVideoService extends Service {
 
         try {
             unregisterReceiver(activityReceiver);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         hide();
         super.onDestroy();
