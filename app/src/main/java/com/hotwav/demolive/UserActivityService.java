@@ -1,4 +1,3 @@
-
 package com.hotwav.demo;
 
 import android.accessibilityservice.AccessibilityService;
@@ -7,32 +6,36 @@ import android.content.Intent;
 
 public class UserActivityService extends AccessibilityService {
 
+    private static final String ACTION_USER_ACTIVITY =
+            "com.hotwav.demo.USER_ACTIVITY";
+
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
 
         if (event == null) return;
 
-        if (getPackageName().equals(
-            String.valueOf(event.getPackageName())
-        )) {
+        CharSequence packageName = event.getPackageName();
+
+        if (packageName != null &&
+                getPackageName().contentEquals(packageName)) {
             return;
         }
 
         int type = event.getEventType();
 
-        if (
-            type == AccessibilityEvent.TYPE_VIEW_CLICKED ||
-            type == AccessibilityEvent.TYPE_VIEW_SCROLLED ||
-            type == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ||
-            type == AccessibilityEvent.TYPE_VIEW_FOCUSED ||
-            type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-            type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-        ) {
-            Intent intent = new Intent(
-                "com.hotwav.demo.USER_ACTIVITY"
-            );
+        switch (type) {
+            case AccessibilityEvent.TYPE_VIEW_CLICKED:
+            case AccessibilityEvent.TYPE_VIEW_LONG_CLICKED:
+            case AccessibilityEvent.TYPE_VIEW_SELECTED:
+            case AccessibilityEvent.TYPE_VIEW_SCROLLED:
+            case AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED:
+            case AccessibilityEvent.TYPE_VIEW_FOCUSED:
+            case AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED:
+            case AccessibilityEvent.TYPE_WINDOWS_CHANGED:
 
-            sendBroadcast(intent);
+                Intent intent = new Intent(ACTION_USER_ACTIVITY);
+                sendBroadcast(intent);
+                break;
         }
     }
 
